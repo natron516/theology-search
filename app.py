@@ -1,11 +1,34 @@
 from flask import Flask, render_template, request, jsonify
 import requests
+import json
+import os
 from urllib.parse import quote_plus
 
 app = Flask(__name__)
 
 GOOGLE_BOOKS_API_KEY = "AIzaSyAGSH9Ig64Jou04KnpDG5_T29M-Jp9ODT0"
 RESULTS_PER_SOURCE = 8
+
+# Load Kindle library index
+KINDLE_INDEX_PATH = os.path.join(os.path.dirname(__file__), "kindle_library.json")
+
+def load_kindle_library():
+    try:
+        with open(KINDLE_INDEX_PATH) as f:
+            return json.load(f)
+    except:
+        return []
+
+def check_kindle_owned(title, kindle_library):
+    """Returns True if title fuzzy-matches something in the Kindle library."""
+    title_lower = title.lower()
+    for book in kindle_library:
+        kindle_title = book.get("title", "").lower()
+        # Match if significant overlap in words
+        words = [w for w in title_lower.split() if len(w) > 3]
+        if any(w in kindle_title for w in words[:3]):
+            return book
+    return None
 
 
 def search_theological_commons(query):
@@ -97,13 +120,34 @@ def search():
     if not query:
         return jsonify({"error": "No query provided"}), 400
 
+    kindle_library = load_kindle_library()
+
+    def tag_kindle(results):
+        for r in results:
+            match = check_kindle_owned(r.get("title", ""), kindle_library)
+            if match:
+                r["kindle_owned"] = True
+                r["kindle_url"] = match.get("url", "")
+        return results
+
     results = {
         "query": query,
-        "theological_commons": search_theological_commons(query),
-        "google_books": search_google_books(query),
-        "open_library": search_open_library(query),
+        "theological_commons": tag_kindle(search_theological_commons(query)),
+        "google_books": tag_kindle(search_google_books(query)),
+        "open_library": tag_kindle(search_open_library(query)),
+        "kindle_count": len(kindle_library),
     }
     return jsonify(results)
+
+
+@app.route("/kindle")
+def kindle():
+    """Browse full Kindle library."""
+    q = request.args.get("q", "").strip().lower()
+    library = load_kindle_library()
+    if q:
+        library = [b for b in library if q in b.get("title", "").lower() or q in b.get("publisher", "").lower()]
+    return jsonify({"books": library, "total": len(library)})
 
 
 if __name__ == "__main__":

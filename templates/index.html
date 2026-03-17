@@ -157,6 +157,19 @@
       background: #f5f0e8;
     }
 
+    .kindle-badge {
+      display: inline-block;
+      background: #ff9900;
+      color: white;
+      font-size: 0.72rem;
+      font-family: sans-serif;
+      font-weight: bold;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      margin-left: 0.4rem;
+      vertical-align: middle;
+    }
+
     .no-results {
       color: #999;
       font-style: italic;
@@ -236,8 +249,11 @@
         items.forEach(item => {
           const card = document.createElement("div");
           card.className = "result-card";
+          const kindleBadge = item.kindle_owned
+            ? `<a class="kindle-badge" href="${item.kindle_url || '#'}" target="_blank">📱 In Your Kindle</a>`
+            : "";
           card.innerHTML = `
-            <h3>${item.title}</h3>
+            <h3>${item.title} ${kindleBadge}</h3>
             <div class="meta">${item.author}${item.year ? " · " + item.year : ""}</div>
             ${item.description ? `<div class="desc">${item.description}</div>` : ""}
             ${item.url ? `<a href="${item.url}" target="_blank">View →</a>` : ""}
